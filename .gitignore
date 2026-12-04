@@ -1,0 +1,23 @@
+# Environment variables & secrets (never commit real .env)
+.env
+.env.*
+!.env.example
+
+# .NET build artifacts
+bin/
+obj/
+out/
+.vs/
+*.user
+
+# Node / React
+node_modules/
+client/dist/
+
+# Runtime data & logs
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.log
+exports/*.pdf
