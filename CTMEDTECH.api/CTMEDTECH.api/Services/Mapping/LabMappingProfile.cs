@@ -26,6 +26,8 @@ public class LabMappingProfile : Profile
             .ForMember(dest => dest.Id, opt => opt.Ignore())
             .ForMember(dest => dest.ImportBatchId, opt => opt.Ignore())
             .ForMember(dest => dest.ClientId, opt => opt.Ignore())
+            .ForMember(dest => dest.IsDoctorApproved, opt => opt.Ignore())
+            .ForMember(dest => dest.DoctorApprovedAtUtc, opt => opt.Ignore())
             .ForMember(dest => dest.ImportBatch, opt => opt.Ignore())
             .ForMember(dest => dest.Client, opt => opt.Ignore());
 

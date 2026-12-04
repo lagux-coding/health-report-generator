@@ -24,6 +24,8 @@ public class LabRecord
     public RecordStatus Status { get; set; }
     public double? ChronologicalAge { get; set; }
     public double? BiologicalAge { get; set; }
+    public bool IsDoctorApproved { get; set; }
+    public DateTime? DoctorApprovedAtUtc { get; set; }
 
     public ImportBatch ImportBatch { get; set; } = null!;
     public Client? Client { get; set; }

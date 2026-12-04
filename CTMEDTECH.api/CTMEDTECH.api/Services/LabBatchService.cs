@@ -10,7 +10,7 @@ using CTMEDTECH.api.Services.Interfaces;
 namespace CTMEDTECH.api.Services;
 
 /// <summary>
-/// Application service orchestrating CSV import, persistence via Unit of Work, client listing, and report generation.
+/// Application service orchestrating CSV import, persistence via Unit of Work, doctor review, and report generation.
 /// Never logs client full names or phone numbers (Section 4.6).
 /// </summary>
 public class LabBatchService(
@@ -135,6 +135,114 @@ public class LabBatchService(
         return BuildClientList(latestBatch.Records);
     }
 
+    public async Task<DoctorReviewDto?> GetDoctorReviewAsync(
+        string clientCode,
+        DateOnly? sampleDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(clientCode))
+        {
+            return null;
+        }
+
+        var record = await unitOfWork.Batches.GetLatestRecordByClientCodeAsync(
+            clientCode,
+            sampleDate,
+            trackChanges: false,
+            cancellationToken);
+
+        if (record is null)
+        {
+            return null;
+        }
+
+        var measurementMap = record.Measurements.ToDictionary(
+            m => m.BiomarkerCode,
+            StringComparer.OrdinalIgnoreCase);
+
+        var flags = EvaluateFlagsFromMeasurements(record.Status, measurementMap);
+        var flaggedCodes = flags.Select(f => f.MarkerCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var measurementItems = BiomarkerCatalog.All.Select(def =>
+        {
+            measurementMap.TryGetValue(def.Code, out var m);
+            return new DoctorMeasurementItemDto(
+                Code: def.Code,
+                Name: def.DisplayName,
+                RawValue: m?.RawValue,
+                RawUnit: m?.RawUnit ?? (def.HasUnitColumn ? null : def.StandardUnit),
+                StandardValue: m?.StandardValue is { } v ? Math.Round(v, 2, MidpointRounding.AwayFromZero) : null,
+                StandardUnit: def.StandardUnit,
+                IsFlagged: flaggedCodes.Contains(def.Code));
+        }).ToList();
+
+        return new DoctorReviewDto(
+            ClientCode: record.Client?.ClientCode ?? record.ClientCodeRaw ?? clientCode,
+            FullName: record.FullName ?? string.Empty,
+            Dob: record.Dob?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? record.DobRaw,
+            Sex: record.SexRaw,
+            SampleDate: record.SampleDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? record.SampleDateRaw,
+            Status: record.Status,
+            StatusLabel: ToStatusLabel(record.Status),
+            ChronologicalAge: record.ChronologicalAge.HasValue
+                ? PhenoAgeCalculator.RoundForDisplay(record.ChronologicalAge.Value, 2)
+                : null,
+            BiologicalAge: record.BiologicalAge.HasValue
+                ? PhenoAgeCalculator.RoundForDisplay(record.BiologicalAge.Value, 1)
+                : null,
+            IsDoctorApproved: record.IsDoctorApproved,
+            DoctorApprovedAtUtc: record.DoctorApprovedAtUtc,
+            Measurements: measurementItems,
+            DoctorFlags: mapper.Map<List<DoctorFlagDto>>(flags),
+            Issues: record.Issues.Select(i => i.Message).Distinct(StringComparer.Ordinal).ToList());
+    }
+
+    public async Task<ApprovalResultDto?> ApproveClientAsync(
+        string clientCode,
+        DateOnly? sampleDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(clientCode))
+        {
+            return null;
+        }
+
+        var record = await unitOfWork.Batches.GetLatestRecordByClientCodeAsync(
+            clientCode,
+            sampleDate,
+            trackChanges: true,
+            cancellationToken);
+
+        if (record is null)
+        {
+            return null;
+        }
+
+        if (record.Status != RecordStatus.Ready || !record.SampleDate.HasValue)
+        {
+            throw new InvalidOperationException(
+                $"Hồ sơ '{record.Client?.ClientCode ?? clientCode}' đang ở trạng thái '{ToStatusLabel(record.Status)}', không thể duyệt để in báo cáo.");
+        }
+
+        if (!record.IsDoctorApproved)
+        {
+            record.IsDoctorApproved = true;
+            record.DoctorApprovedAtUtc = DateTime.UtcNow;
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            logger.LogInformation(
+                "Doctor approved record for client {ClientCode} on sample date {SampleDate}.",
+                record.Client?.ClientCode ?? clientCode,
+                record.SampleDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
+
+        return new ApprovalResultDto(
+            ClientCode: record.Client?.ClientCode ?? clientCode,
+            SampleDate: record.SampleDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            IsDoctorApproved: record.IsDoctorApproved,
+            DoctorApprovedAtUtc: record.DoctorApprovedAtUtc ?? DateTime.UtcNow);
+    }
+
     public async Task<ClientReportDto?> GetClientReportAsync(
         string clientCode,
         DateOnly? sampleDate = null,
@@ -145,7 +253,12 @@ public class LabBatchService(
             return null;
         }
 
-        var record = await unitOfWork.Batches.GetLatestRecordByClientCodeAsync(clientCode, sampleDate, cancellationToken);
+        var record = await unitOfWork.Batches.GetLatestRecordByClientCodeAsync(
+            clientCode,
+            sampleDate,
+            trackChanges: false,
+            cancellationToken);
+
         if (record is null)
         {
             return null;
@@ -158,6 +271,12 @@ public class LabBatchService(
         {
             throw new InvalidOperationException(
                 $"Hồ sơ '{record.Client?.ClientCode ?? clientCode}' đang ở trạng thái '{ToStatusLabel(record.Status)}', không thể xuất báo cáo.");
+        }
+
+        if (!record.IsDoctorApproved)
+        {
+            throw new InvalidOperationException(
+                "Hồ sơ chưa được bác sĩ duyệt. Vui lòng xem và bấm \"Duyệt\" tại màn hình bác sĩ trước khi in báo cáo.");
         }
 
         var stdValues = record.Measurements.ToDictionary(
@@ -198,6 +317,22 @@ public class LabBatchService(
             Disclaimer: ReportDisclaimer);
     }
 
+    private static IReadOnlyList<DoctorFlag> EvaluateFlagsFromMeasurements(
+        RecordStatus status,
+        IReadOnlyDictionary<string, LabMeasurement> measurementMap)
+    {
+        if (status != RecordStatus.Ready)
+        {
+            return [];
+        }
+
+        return DoctorFlagEvaluator.Evaluate(
+            albuminGL: measurementMap[BiomarkerCatalog.Albumin].StandardValue ?? 0.0,
+            glucoseMmolL: measurementMap[BiomarkerCatalog.Glucose].StandardValue ?? 0.0,
+            crpMgL: measurementMap[BiomarkerCatalog.Crp].StandardValue ?? 0.0,
+            rdwPct: measurementMap[BiomarkerCatalog.RdwPct].StandardValue ?? 0.0);
+    }
+
     private static IReadOnlyList<ClientListItemDto> BuildClientList(IEnumerable<LabRecord> records)
     {
         var grouped = records
@@ -230,6 +365,9 @@ public class LabBatchService(
                     ? RecordStatus.MissingData
                     : RecordStatus.Ready;
 
+            var isApproved = status == RecordStatus.Ready && items.All(r => r.IsDoctorApproved);
+            var approvedAt = isApproved ? items.Max(r => r.DoctorApprovedAtUtc) : null;
+
             var reasons = items
                 .SelectMany(r => r.Issues)
                 .Select(i => i.Message)
@@ -241,6 +379,8 @@ public class LabBatchService(
                 SampleDate: sampleDate,
                 Status: status,
                 StatusLabel: ToStatusLabel(status),
+                IsDoctorApproved: isApproved,
+                DoctorApprovedAtUtc: approvedAt,
                 Reasons: reasons,
                 RowNumbers: items.Select(r => r.RowNumber).ToList()));
         }

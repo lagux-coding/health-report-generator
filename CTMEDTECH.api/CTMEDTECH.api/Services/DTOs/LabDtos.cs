@@ -7,6 +7,8 @@ public sealed record ClientListItemDto(
     string? SampleDate,
     RecordStatus Status,
     string StatusLabel,
+    bool IsDoctorApproved,
+    DateTime? DoctorApprovedAtUtc,
     IReadOnlyList<string> Reasons,
     IReadOnlyList<int> RowNumbers);
 
@@ -42,3 +44,34 @@ public sealed record ClientReportDto(
     IReadOnlyList<BiomarkerReportItemDto> Markers,
     IReadOnlyList<DoctorFlagDto> DoctorFlags,
     string Disclaimer);
+
+public sealed record DoctorMeasurementItemDto(
+    string Code,
+    string Name,
+    string? RawValue,
+    string? RawUnit,
+    double? StandardValue,
+    string StandardUnit,
+    bool IsFlagged);
+
+public sealed record DoctorReviewDto(
+    string ClientCode,
+    string FullName,
+    string? Dob,
+    string? Sex,
+    string? SampleDate,
+    RecordStatus Status,
+    string StatusLabel,
+    double? ChronologicalAge,
+    double? BiologicalAge,
+    bool IsDoctorApproved,
+    DateTime? DoctorApprovedAtUtc,
+    IReadOnlyList<DoctorMeasurementItemDto> Measurements,
+    IReadOnlyList<DoctorFlagDto> DoctorFlags,
+    IReadOnlyList<string> Issues);
+
+public sealed record ApprovalResultDto(
+    string ClientCode,
+    string SampleDate,
+    bool IsDoctorApproved,
+    DateTime DoctorApprovedAtUtc);

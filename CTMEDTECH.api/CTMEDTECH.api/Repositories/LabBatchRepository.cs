@@ -30,6 +30,7 @@ public class LabBatchRepository(AppDbContext dbContext) : ILabBatchRepository
     public async Task<LabRecord?> GetLatestRecordByClientCodeAsync(
         string clientCode,
         DateOnly? sampleDate = null,
+        bool trackChanges = false,
         CancellationToken cancellationToken = default)
     {
         var latestBatchId = await dbContext.ImportBatches
@@ -44,11 +45,15 @@ public class LabBatchRepository(AppDbContext dbContext) : ILabBatchRepository
         }
 
         var normalizedCode = clientCode.Trim().ToUpperInvariant();
-        var query = dbContext.LabRecords
-            .AsNoTracking()
-            .Where(r => r.ImportBatchId == latestBatchId.Value &&
-                        r.Client != null &&
-                        r.Client.ClientCode.ToUpper() == normalizedCode);
+        IQueryable<LabRecord> query = dbContext.LabRecords;
+        if (!trackChanges)
+        {
+            query = query.AsNoTracking();
+        }
+
+        query = query.Where(r => r.ImportBatchId == latestBatchId.Value &&
+                                 r.Client != null &&
+                                 r.Client.ClientCode.ToUpper() == normalizedCode);
 
         if (sampleDate.HasValue)
         {

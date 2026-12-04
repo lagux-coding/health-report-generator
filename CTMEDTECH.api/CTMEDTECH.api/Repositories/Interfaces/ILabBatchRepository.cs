@@ -11,5 +11,6 @@ public interface ILabBatchRepository
     Task<LabRecord?> GetLatestRecordByClientCodeAsync(
         string clientCode,
         DateOnly? sampleDate = null,
+        bool trackChanges = false,
         CancellationToken cancellationToken = default);
 }
