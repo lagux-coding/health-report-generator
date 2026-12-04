@@ -1,3 +1,4 @@
+using CDMEDTECH.api.Common;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CDMEDTECH.api.Controllers;
@@ -7,5 +8,5 @@ namespace CDMEDTECH.api.Controllers;
 public class HealthController : ControllerBase
 {
     [HttpGet]
-    public IActionResult Get() => Ok(new { status = "ok" });
+    public IActionResult Get() => Ok(ApiResponse.Ok(new { status = "ok" }, "Healthy"));
 }

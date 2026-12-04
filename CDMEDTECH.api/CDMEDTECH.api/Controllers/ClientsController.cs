@@ -1,3 +1,4 @@
+using CDMEDTECH.api.Common;
 using CDMEDTECH.api.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,7 +12,7 @@ public class ClientsController(ILabBatchService labBatchService) : ControllerBas
     public async Task<IActionResult> GetClients(CancellationToken cancellationToken)
     {
         var clients = await labBatchService.GetLatestClientsAsync(cancellationToken);
-        return Ok(clients);
+        return Ok(ApiResponse.Ok(clients, "Lấy danh sách khách hàng thành công."));
     }
 
     [HttpGet("{clientCode}/report")]
@@ -25,14 +26,14 @@ public class ClientsController(ILabBatchService labBatchService) : ControllerBas
             var report = await labBatchService.GetClientReportAsync(clientCode, sampleDate, cancellationToken);
             if (report is null)
             {
-                return NotFound(new { message = $"Không tìm thấy hồ sơ cho mã khách '{clientCode}'." });
+                return NotFound(ApiResponse.Fail($"Không tìm thấy hồ sơ cho mã khách '{clientCode}'."));
             }
 
-            return Ok(report);
+            return Ok(ApiResponse.Ok(report, "Lấy báo cáo khách hàng thành công."));
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(ApiResponse.Fail(ex.Message));
         }
     }
 }

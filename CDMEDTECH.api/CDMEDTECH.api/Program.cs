@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using CDMEDTECH.api.Common;
 using CDMEDTECH.api.Configuration;
 using CDMEDTECH.api.Data;
 using CDMEDTECH.api.Repositories;
@@ -47,6 +48,17 @@ if (!EF.IsDesignTime)
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
 }
+
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        context.Response.ContentType = "application/json; charset=utf-8";
+        await context.Response.WriteAsJsonAsync(
+            ApiResponse.Fail("Đã xảy ra lỗi hệ thống khi xử lý yêu cầu."));
+    });
+});
 
 if (app.Environment.IsDevelopment())
 {
