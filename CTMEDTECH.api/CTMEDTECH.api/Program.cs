@@ -6,6 +6,7 @@ using CTMEDTECH.api.Repositories;
 using CTMEDTECH.api.Repositories.Interfaces;
 using CTMEDTECH.api.Services;
 using CTMEDTECH.api.Services.Interfaces;
+using CTMEDTECH.api.Services.Mapping;
 using Microsoft.EntityFrameworkCore;
 
 EnvLoader.LoadFromAncestor();
@@ -20,6 +21,7 @@ builder.Services.AddControllers()
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddAutoMapper(typeof(LabMappingProfile));
 
 var corsOriginsRaw = Environment.GetEnvironmentVariable("CORS_ALLOWED_ORIGINS");
 var corsOrigins = string.IsNullOrWhiteSpace(corsOriginsRaw)
@@ -80,6 +82,8 @@ app.UseCors("FrontendPolicy");
 app.UseAuthorization();
 
 app.MapControllers();
+app.Map("/api/{**catchAll}", () =>
+    Results.NotFound(ApiResponse.Fail("API endpoint không tồn tại.")));
 app.MapFallbackToFile("index.html");
 
 app.Run();

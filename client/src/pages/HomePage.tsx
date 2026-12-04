@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { FileSpreadsheet, FileText, RefreshCw, Upload } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getLatestClients, importCsvBatch } from '../api/labApi';
@@ -9,6 +9,7 @@ import type { ClientListItem, ImportBatchResult, RecordStatus } from '../types/l
 type FilterValue = 'ALL' | RecordStatus;
 
 export function HomePage() {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [clients, setClients] = useState<ClientListItem[]>([]);
   const [batchInfo, setBatchInfo] = useState<Omit<ImportBatchResult, 'clients'> | null>(null);
@@ -64,6 +65,10 @@ export function HomePage() {
         needsReviewCount: result.needsReviewCount,
       });
       setFilter('ALL');
+      setSelectedFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'Nhập tệp CSV thất bại.');
     } finally {
@@ -97,6 +102,7 @@ export function HomePage() {
               {selectedFile ? selectedFile.name : 'Chọn tệp .csv từ máy tính...'}
             </span>
             <input
+              ref={fileInputRef}
               type="file"
               accept=".csv,text/csv"
               onChange={handleFileChange}

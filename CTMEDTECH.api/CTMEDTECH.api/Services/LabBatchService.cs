@@ -1,4 +1,5 @@
 using System.Globalization;
+using AutoMapper;
 using CTMEDTECH.api.Domain.Entities;
 using CTMEDTECH.api.Domain.Enums;
 using CTMEDTECH.api.Domain.Services;
@@ -14,6 +15,7 @@ namespace CTMEDTECH.api.Services;
 /// </summary>
 public class LabBatchService(
     IUnitOfWork unitOfWork,
+    IMapper mapper,
     ILogger<LabBatchService> logger) : ILabBatchService
 {
     private const string ReportDisclaimer =
@@ -25,6 +27,11 @@ public class LabBatchService(
         CancellationToken cancellationToken = default)
     {
         var parsedRows = CsvLabParser.Parse(csvStream);
+        if (parsedRows.Count == 0)
+        {
+            throw new FormatException("Tệp CSV không có dòng dữ liệu nào.");
+        }
+
         var processedRecords = LabBatchProcessor.Process(parsedRows);
 
         var batch = new ImportBatch
@@ -72,49 +79,21 @@ public class LabBatchService(
                     ? c.Id
                     : null;
 
-                var record = new LabRecord
-                {
-                    Id = Guid.NewGuid(),
-                    ImportBatchId = batch.Id,
-                    ClientId = clientId,
-                    RowNumber = p.RowNumber,
-                    ClientCodeRaw = p.ClientCodeRaw,
-                    FullName = p.FullName,
-                    Phone = p.Phone,
-                    SexRaw = p.SexRaw,
-                    DobRaw = p.DobRaw,
-                    Dob = p.Dob,
-                    SampleDateRaw = p.SampleDateRaw,
-                    SampleDate = p.SampleDate,
-                    Status = p.Status,
-                    ChronologicalAge = p.ChronologicalAge,
-                    BiologicalAge = p.BiologicalAge
-                };
+                var record = mapper.Map<LabRecord>(p);
+                record.Id = Guid.NewGuid();
+                record.ImportBatchId = batch.Id;
+                record.ClientId = clientId;
 
-                foreach (var m in p.Measurements)
+                foreach (var m in record.Measurements)
                 {
-                    record.Measurements.Add(new LabMeasurement
-                    {
-                        Id = Guid.NewGuid(),
-                        LabRecordId = record.Id,
-                        BiomarkerCode = m.BiomarkerCode,
-                        RawValue = m.RawValue,
-                        RawUnit = m.RawUnit,
-                        StandardValue = m.StandardValue
-                    });
+                    m.Id = Guid.NewGuid();
+                    m.LabRecordId = record.Id;
                 }
 
-                foreach (var issue in p.Issues)
+                foreach (var issue in record.Issues)
                 {
-                    record.Issues.Add(new LabRecordIssue
-                    {
-                        Id = Guid.NewGuid(),
-                        LabRecordId = record.Id,
-                        IssueType = issue.IssueType,
-                        FieldName = issue.FieldName,
-                        RawValue = issue.RawValue,
-                        Message = issue.Message
-                    });
+                    issue.Id = Guid.NewGuid();
+                    issue.LabRecordId = record.Id;
                 }
 
                 batch.Records.Add(record);
@@ -215,7 +194,7 @@ public class LabBatchService(
             BiologicalAge: PhenoAgeCalculator.RoundForDisplay(bioAge, 1),
             AgeDifference: PhenoAgeCalculator.RoundForDisplay(bioAge - chronoAge, 1),
             Markers: markers,
-            DoctorFlags: flags.Select(f => new DoctorFlagDto(f.MarkerCode, f.Message)).ToList(),
+            DoctorFlags: mapper.Map<List<DoctorFlagDto>>(flags),
             Disclaimer: ReportDisclaimer);
     }
 
