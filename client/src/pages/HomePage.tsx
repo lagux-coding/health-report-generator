@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { FileSpreadsheet, FileText, RefreshCw, Upload } from 'lucide-react';
+import { FileSpreadsheet, FileText, RefreshCw, ShieldCheck, Upload } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getLatestClients, importCsvBatch } from '../api/labApi';
 import { ClientListSkeleton } from '../components/Skeletons';
@@ -203,7 +203,7 @@ export function HomePage() {
                   <th>Ngày lấy mẫu</th>
                   <th>Trạng thái</th>
                   <th>Lý do / Ghi chú</th>
-                  <th className="col-action">Báo cáo</th>
+                  <th className="col-action">Kiểm duyệt &amp; Báo cáo</th>
                 </tr>
               </thead>
               <tbody>
@@ -211,6 +211,7 @@ export function HomePage() {
                   const reportQuery = item.sampleDate
                     ? `?sampleDate=${encodeURIComponent(item.sampleDate)}`
                     : '';
+                  const doctorUrl = `/doctor/${encodeURIComponent(item.clientCode)}${reportQuery}`;
                   const reportUrl = `/clients/${encodeURIComponent(item.clientCode)}${reportQuery}`;
 
                   return (
@@ -219,10 +220,21 @@ export function HomePage() {
                       <td className="cell-date">{item.sampleDate ?? '—'}</td>
                       <td>
                         <StatusBadge status={item.status} label={item.statusLabel} />
+                        {item.status === 'Ready' && (
+                          <div style={{ marginTop: '6px' }}>
+                            <span
+                              className={`approval-pill ${
+                                item.isDoctorApproved ? 'approval-pill--done' : 'approval-pill--pending'
+                              }`}
+                            >
+                              {item.isDoctorApproved ? 'Đã duyệt in' : 'Chờ bác sĩ duyệt'}
+                            </span>
+                          </div>
+                        )}
                       </td>
                       <td className="cell-reasons">
                         {item.reasons.length === 0 ? (
-                          <span className="reason-ok">Đủ chỉ số hợp lệ để lập báo cáo.</span>
+                          <span className="reason-ok">Đủ chỉ số hợp lệ.</span>
                         ) : (
                           <ul className="reason-list">
                             {item.reasons.map((reason, idx) => (
@@ -232,14 +244,23 @@ export function HomePage() {
                         )}
                       </td>
                       <td className="col-action">
-                        {item.status === 'Ready' ? (
-                          <Link to={reportUrl} className="btn btn-primary btn-sm">
-                            <FileText size={15} />
-                            <span>Xem báo cáo</span>
+                        <div className="action-group">
+                          <Link to={doctorUrl} className="btn btn-outline btn-sm">
+                            <ShieldCheck size={15} />
+                            <span>Bác sĩ xem</span>
                           </Link>
-                        ) : (
-                          <span className="action-disabled">Chưa đủ điều kiện</span>
-                        )}
+
+                          {item.status === 'Ready' && item.isDoctorApproved ? (
+                            <Link to={reportUrl} className="btn btn-primary btn-sm">
+                              <FileText size={15} />
+                              <span>In báo cáo</span>
+                            </Link>
+                          ) : (
+                            <span className="action-disabled">
+                              {item.status === 'Ready' ? 'Chưa duyệt' : 'Chưa đủ điều kiện'}
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

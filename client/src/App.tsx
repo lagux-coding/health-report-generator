@@ -1,5 +1,6 @@
 import { Activity } from 'lucide-react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { DoctorReviewPage } from './pages/DoctorReviewPage';
 import { HomePage } from './pages/HomePage';
 import { ReportPage } from './pages/ReportPage';
 
@@ -24,6 +25,7 @@ export default function App() {
         <main className="main-container">
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/doctor/:clientCode" element={<DoctorReviewPage />} />
             <Route path="/clients/:clientCode" element={<ReportPage />} />
           </Routes>
         </main>

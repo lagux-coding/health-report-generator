@@ -1,9 +1,24 @@
-import type { ApiResponse, ClientListItem, ClientReport, ImportBatchResult } from '../types/lab';
+import type {
+  ApiResponse,
+  ApprovalResult,
+  ClientListItem,
+  ClientReport,
+  DoctorReview,
+  ImportBatchResult,
+} from '../types/lab';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 
 function buildApiUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
+}
+
+function buildSampleDateQuery(sampleDate?: string | null): string {
+  if (!sampleDate) {
+    return '';
+  }
+  const params = new URLSearchParams({ sampleDate });
+  return `?${params.toString()}`;
 }
 
 async function safeFetch(input: string, init?: RequestInit): Promise<Response> {
@@ -54,14 +69,20 @@ export async function getLatestClients(): Promise<ClientListItem[]> {
   return parseResponse<ClientListItem[]>(res);
 }
 
-export async function getClientReport(clientCode: string, sampleDate?: string | null): Promise<ClientReport> {
-  const params = new URLSearchParams();
-  if (sampleDate) {
-    params.set('sampleDate', sampleDate);
-  }
-  const query = params.toString();
-  const path = `/api/clients/${encodeURIComponent(clientCode)}/report${query ? `?${query}` : ''}`;
+export async function getDoctorReview(clientCode: string, sampleDate?: string | null): Promise<DoctorReview> {
+  const path = `/api/clients/${encodeURIComponent(clientCode)}/doctor-review${buildSampleDateQuery(sampleDate)}`;
+  const res = await safeFetch(buildApiUrl(path));
+  return parseResponse<DoctorReview>(res);
+}
 
+export async function approveClientReport(clientCode: string, sampleDate?: string | null): Promise<ApprovalResult> {
+  const path = `/api/clients/${encodeURIComponent(clientCode)}/approve${buildSampleDateQuery(sampleDate)}`;
+  const res = await safeFetch(buildApiUrl(path), { method: 'POST' });
+  return parseResponse<ApprovalResult>(res);
+}
+
+export async function getClientReport(clientCode: string, sampleDate?: string | null): Promise<ClientReport> {
+  const path = `/api/clients/${encodeURIComponent(clientCode)}/report${buildSampleDateQuery(sampleDate)}`;
   const res = await safeFetch(buildApiUrl(path));
   return parseResponse<ClientReport>(res);
 }

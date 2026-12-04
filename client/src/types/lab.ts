@@ -12,6 +12,8 @@ export interface ClientListItem {
   sampleDate: string | null;
   status: RecordStatus;
   statusLabel: string;
+  isDoctorApproved: boolean;
+  doctorApprovedAtUtc: string | null;
   reasons: string[];
   rowNumbers: number[];
 }
@@ -51,4 +53,38 @@ export interface ClientReport {
   markers: BiomarkerReportItem[];
   doctorFlags: DoctorFlag[];
   disclaimer: string;
+}
+
+export interface DoctorMeasurementItem {
+  code: string;
+  name: string;
+  rawValue: string | null;
+  rawUnit: string | null;
+  standardValue: number | null;
+  standardUnit: string;
+  isFlagged: boolean;
+}
+
+export interface DoctorReview {
+  clientCode: string;
+  fullName: string;
+  dob: string | null;
+  sex: string | null;
+  sampleDate: string | null;
+  status: RecordStatus;
+  statusLabel: string;
+  chronologicalAge: number | null;
+  biologicalAge: number | null;
+  isDoctorApproved: boolean;
+  doctorApprovedAtUtc: string | null;
+  measurements: DoctorMeasurementItem[];
+  doctorFlags: DoctorFlag[];
+  issues: string[];
+}
+
+export interface ApprovalResult {
+  clientCode: string;
+  sampleDate: string;
+  isDoctorApproved: boolean;
+  doctorApprovedAtUtc: string;
 }
