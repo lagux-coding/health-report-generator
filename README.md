@@ -51,7 +51,7 @@ VITE_API_BASE_URL=http://localhost:5280
 Requires Docker Desktop / Docker Engine:
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
 
 Once running:
