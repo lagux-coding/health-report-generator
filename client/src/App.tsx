@@ -1,27 +1,7 @@
 import { Activity } from 'lucide-react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
-
-function HomePlaceholder() {
-  return (
-    <div className="card" style={{ padding: '24px' }}>
-      <h1 style={{ marginTop: 0 }}>Nhập tệp xét nghiệm &amp; Danh sách khách</h1>
-      <p style={{ color: 'var(--text-secondary)', marginBottom: 0 }}>
-        Khung giao diện Med-Tech nền trắng đã sẵn sàng cho Bước 5b.
-      </p>
-    </div>
-  );
-}
-
-function ReportPlaceholder() {
-  return (
-    <div className="card" style={{ padding: '24px' }}>
-      <h1 style={{ marginTop: 0 }}>Báo cáo sức khỏe một trang A4</h1>
-      <p style={{ color: 'var(--text-secondary)', marginBottom: 0 }}>
-        Sẵn sàng triển khai ở Bước 5c.
-      </p>
-    </div>
-  );
-}
+import { HomePage } from './pages/HomePage';
+import { ReportPage } from './pages/ReportPage';
 
 export default function App() {
   return (
@@ -43,8 +23,8 @@ export default function App() {
 
         <main className="main-container">
           <Routes>
-            <Route path="/" element={<HomePlaceholder />} />
-            <Route path="/clients/:clientCode" element={<ReportPlaceholder />} />
+            <Route path="/" element={<HomePage />} />
+            <Route path="/clients/:clientCode" element={<ReportPage />} />
           </Routes>
         </main>
       </div>
