@@ -1,1 +1,0 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/api/labapi.ts","./src/components/skeletons.tsx","./src/components/statusbadge.tsx","./src/pages/homepage.tsx","./src/pages/reportpage.tsx","./src/types/lab.ts"],"version":"5.8.3"}
