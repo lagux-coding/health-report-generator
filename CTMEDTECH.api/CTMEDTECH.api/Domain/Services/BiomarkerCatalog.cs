@@ -13,7 +13,7 @@ public sealed record BiomarkerDefinition(
     string ClientExplanation);
 
 /// <summary>
-/// Central definition of the 9 biomarkers used in the assessment (Sections 4.1, 4.2, and 4.4).
+/// Central definition of the 9 biomarkers used in the assessment.
 /// </summary>
 public static class BiomarkerCatalog
 {
@@ -52,7 +52,7 @@ public static class BiomarkerCatalog
             2,
             30,
             true,
-            "Đo lượng đường trong máu tại thời điểm nhịn đói."),
+            "Lượng đường trong máu tại thời điểm nhịn đói."),
         new(
             Crp,
             "CRP (chỉ số viêm)",
@@ -60,7 +60,7 @@ public static class BiomarkerCatalog
             0.1,
             300,
             true,
-            "Phản ánh mức độ phản ứng viêm trong cơ thể."),
+            "Cho biết mức độ phản ứng viêm trong cơ thể."),
         new(
             LymphPct,
             "Bạch cầu lympho",
@@ -76,7 +76,7 @@ public static class BiomarkerCatalog
             50,
             130,
             false,
-            "Kích thước trung bình của tế bào hồng cầu mang oxy."),
+            "Kích thước trung bình của hồng cầu mang oxy."),
         new(
             RdwPct,
             "Độ đồng đều hồng cầu (RDW)",
@@ -84,7 +84,7 @@ public static class BiomarkerCatalog
             9,
             30,
             false,
-            "Mức độ đồng đều về kích thước các hồng cầu."),
+            "Mức độ đồng đều kích thước các tế bào hồng cầu."),
         new(
             AlpUL,
             "Phosphatase kiềm (ALP)",
@@ -100,7 +100,7 @@ public static class BiomarkerCatalog
             1,
             50,
             false,
-            "Tổng số bạch cầu tham gia bảo vệ miễn dịch.")
+            "Số lượng bạch cầu giúp cơ thể chống nhiễm trùng.")
     ];
 
     private static readonly IReadOnlyDictionary<string, BiomarkerDefinition> ByCode =
