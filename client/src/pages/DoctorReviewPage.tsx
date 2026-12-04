@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, FileText, ShieldCheck, Stethoscope } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { approveClientReport, getDoctorReview } from '../api/labApi';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { ReportSkeleton } from '../components/Skeletons';
 import { StatusBadge } from '../components/StatusBadge';
 import type { DoctorReview } from '../types/lab';
@@ -26,6 +27,7 @@ export function DoctorReviewPage() {
 
   const [review, setReview] = useState<DoctorReview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -62,7 +64,7 @@ export function DoctorReviewPage() {
     };
   }, [clientCode, sampleDate]);
 
-  async function handleApprove() {
+  async function handleConfirmApprove() {
     if (!review) return;
     setIsApproving(true);
     setErrorMessage(null);
@@ -73,6 +75,7 @@ export function DoctorReviewPage() {
         isDoctorApproved: res.isDoctorApproved,
         doctorApprovedAtUtc: res.doctorApprovedAtUtc,
       });
+      setIsConfirmOpen(false);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Không thể duyệt hồ sơ.');
     } finally {
@@ -118,11 +121,11 @@ export function DoctorReviewPage() {
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => void handleApprove()}
+              onClick={() => setIsConfirmOpen(true)}
               disabled={isApproving}
             >
               <ShieldCheck size={17} />
-              <span>{isApproving ? 'Đang duyệt...' : 'Duyệt báo cáo'}</span>
+              <span>Duyệt báo cáo</span>
             </button>
           )}
 
@@ -257,6 +260,17 @@ export function DoctorReviewPage() {
           )}
         </div>
       </section>
+
+      <ConfirmModal
+        isOpen={isConfirmOpen}
+        title="Xác nhận duyệt báo cáo"
+        message={`Bác sĩ xác nhận đã kiểm tra số liệu gốc, đơn vị quy đổi và các cờ cho hồ sơ ${review.clientCode} (${review.fullName || 'khách hàng'})? Sau khi duyệt, báo cáo sẽ được mở khóa để in.`}
+        confirmLabel={isApproving ? 'Đang duyệt...' : 'Xác nhận duyệt'}
+        cancelLabel="Hủy"
+        isLoading={isApproving}
+        onConfirm={() => void handleConfirmApprove()}
+        onCancel={() => setIsConfirmOpen(false)}
+      />
     </div>
   );
 }
