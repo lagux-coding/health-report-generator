@@ -1,30 +1,24 @@
-# Build stage (.NET 10)
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
-WORKDIR /src
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+USER $APP_UID
+WORKDIR /app
+ENV ASPNETCORE_ENVIRONMENT=Production
+ENV ASPNETCORE_URLS=http://+:5280
+EXPOSE 5280
 
-# Copy csproj and restore dependencies
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG BUILD_CONFIGURATION=Release
+WORKDIR /src
 COPY ["CTMEDTECH.api/CTMEDTECH.api.csproj", "CTMEDTECH.api/"]
 RUN dotnet restore "CTMEDTECH.api/CTMEDTECH.api.csproj"
-
-# Copy source and publish
-COPY CTMEDTECH.api/ CTMEDTECH.api/
+COPY . .
 WORKDIR "/src/CTMEDTECH.api"
-RUN dotnet publish "CTMEDTECH.api.csproj" -c Release -o /app/publish --no-restore
+RUN dotnet build "CTMEDTECH.api.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
-# Runtime stage (lightweight Alpine)
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
+FROM build AS publish
+ARG BUILD_CONFIGURATION=Release
+RUN dotnet publish "CTMEDTECH.api.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+
+FROM base AS final
 WORKDIR /app
-
-# Install curl for healthcheck and icu-libs for globalization/PostgreSQL compatibility
-RUN apk add --no-cache curl icu-libs
-
-ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
-ENV ASPNETCORE_ENVIRONMENT=Production
-ENV ASPNETCORE_URLS=http://+:5224
-
-EXPOSE 5224
-
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD curl -fsS http://localhost:5224/api/health || exit 1
-
+COPY --from=publish /app/publish .
 ENTRYPOINT ["dotnet", "CTMEDTECH.api.dll"]
