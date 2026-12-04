@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Printer, Stethoscope } from 'lucide-react';
+import { ArrowLeft, Printer, ShieldCheck, Stethoscope } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getClientReport } from '../api/labApi';
 import { ReportSkeleton } from '../components/Skeletons';
@@ -66,13 +66,20 @@ export function ReportPage() {
   }
 
   if (errorMessage || !report) {
+    const doctorQuery = sampleDate ? `?sampleDate=${encodeURIComponent(sampleDate)}` : '';
     return (
       <div className="page-stack">
-        <div className="no-print">
+        <div className="report-toolbar no-print">
           <Link to="/" className="btn btn-outline">
             <ArrowLeft size={16} />
             <span>Quay lại danh sách</span>
           </Link>
+          {clientCode && (
+            <Link to={`/doctor/${encodeURIComponent(clientCode)}${doctorQuery}`} className="btn btn-primary">
+              <ShieldCheck size={16} />
+              <span>Mở màn hình bác sĩ</span>
+            </Link>
+          )}
         </div>
         <div className="alert-banner alert-banner--error" role="alert">
           {errorMessage ?? 'Không có dữ liệu báo cáo.'}
@@ -165,11 +172,11 @@ export function ReportPage() {
               >
                 <defs>
                   <pattern id="chronoHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <line x1="0" y1="0" x2="0" y2="6" stroke="#1e293b" strokeWidth="2.5" />
+                    <line x1="0" y1="0" x2="0" y2="6" stroke="#000000" strokeWidth="2.5" />
                   </pattern>
                 </defs>
-                <rect x="0.75" y="0.75" width="298.5" height="12.5" rx="6" fill="#ffffff" stroke="#0f172a" strokeWidth="1.5" />
-                <rect x="1.5" y="1.5" width={Math.max(4, (chronoPercent / 100) * 297)} height="11" rx="5" fill="url(#chronoHatch)" stroke="#0f172a" strokeWidth="1" />
+                <rect x="0.75" y="0.75" width="298.5" height="12.5" rx="6" fill="#ffffff" stroke="#000000" strokeWidth="1.5" />
+                <rect x="1.5" y="1.5" width={Math.max(4, (chronoPercent / 100) * 297)} height="11" rx="5" fill="url(#chronoHatch)" stroke="#000000" strokeWidth="1" />
               </svg>
               <span className="a4-bar-num">{formatNumber(report.chronologicalAge, 2)}</span>
             </div>
@@ -183,7 +190,7 @@ export function ReportPage() {
                 role="img"
                 aria-label={`Tuổi sinh học ước tính ${formatNumber(report.biologicalAge, 1)}`}
               >
-                <rect x="0.75" y="0.75" width="298.5" height="12.5" rx="6" fill="#ffffff" stroke="#0f172a" strokeWidth="1.5" />
+                <rect x="0.75" y="0.75" width="298.5" height="12.5" rx="6" fill="#ffffff" stroke="#000000" strokeWidth="1.5" />
                 <rect
                   x="1.5"
                   y="1.5"
