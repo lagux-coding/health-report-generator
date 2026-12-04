@@ -1,0 +1,9 @@
+bin/
+obj/
+out/
+.vs/
+.env
+.env.*
+*.user
+*.db
+*.log
