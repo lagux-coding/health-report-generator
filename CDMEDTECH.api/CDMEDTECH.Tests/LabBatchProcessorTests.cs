@@ -151,4 +151,23 @@ public class LabBatchProcessorTests
         Assert.Equal(RecordStatus.MissingData, r.Status);
         Assert.Contains(r.Issues, i => i.IssueType == IssueType.MissingValue && i.FieldName == "albumin_unit");
     }
+
+    [Fact]
+    public void Process_SameClientDifferentDatesWithConflictingDemographics_NeedsReview()
+    {
+        var csv = string.Join("\n",
+            Header,
+            "TST-009,Nguyen X,+84-000,1960-01-01,M,2026-10-01,44,g/L,70,umol/L,5.2,mmol/L,1.2,mg/L,32,90,12.8,70,5.8",
+            "TST-009,Nguyen X,+84-000,1962-01-01,M,2026-11-01,44,g/L,70,umol/L,5.2,mmol/L,1.2,mg/L,32,90,12.8,70,5.8");
+
+        var results = LabBatchProcessor.Process(CsvLabParser.ParseText(csv));
+
+        Assert.Equal(2, results.Count);
+        Assert.All(results, r =>
+        {
+            Assert.Equal(RecordStatus.NeedsReview, r.Status);
+            Assert.Null(r.BiologicalAge);
+            Assert.Contains(r.Issues, i => i.IssueType == IssueType.DuplicateConflict && i.FieldName == "client_demographics");
+        });
+    }
 }

@@ -44,6 +44,7 @@ public static class LabBatchProcessor
     {
         var processed = rows.Select(ProcessSingleRow).ToList();
         FlagSameDayDuplicates(processed);
+        FlagCrossDateDemographicConflicts(processed);
         FinalizeStatusesAndAges(processed);
         return processed;
     }
@@ -288,6 +289,65 @@ public static class LabBatchProcessor
                     IssueType.DuplicateConflict,
                     "duplicate_record",
                     diffSummary,
+                    message));
+            }
+        }
+    }
+
+    private static void FlagCrossDateDemographicConflicts(List<ProcessedLabRecord> records)
+    {
+        var clientGroups = records
+            .Where(r => !string.IsNullOrWhiteSpace(r.NormalizedClientCode))
+            .GroupBy(r => r.NormalizedClientCode!.ToUpperInvariant());
+
+        foreach (var group in clientGroups)
+        {
+            var items = group.ToList();
+            if (items.Count <= 1)
+            {
+                continue;
+            }
+
+            // Skip groups already sharing only one date (already handled by FlagSameDayDuplicates).
+            var distinctDates = items
+                .Select(r => r.SampleDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? r.SampleDateRaw?.Trim() ?? string.Empty)
+                .Distinct(StringComparer.Ordinal)
+                .Count();
+            if (distinctDates <= 1)
+            {
+                continue;
+            }
+
+            var conflicts = new List<string>();
+            void CheckDemographic(string field, Func<ProcessedLabRecord, string?> selector)
+            {
+                var distinct = items
+                    .Select(r => selector(r)?.Trim() ?? "(trống)")
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                if (distinct.Count > 1)
+                {
+                    conflicts.Add($"{field}: {string.Join(" vs ", distinct)}");
+                }
+            }
+
+            CheckDemographic("full_name", r => r.FullName);
+            CheckDemographic("dob", r => r.DobRaw);
+            CheckDemographic("sex", r => r.SexRaw);
+
+            if (conflicts.Count == 0)
+            {
+                continue;
+            }
+
+            var detail = string.Join("; ", conflicts);
+            var message = $"Cùng mã khách {items[0].NormalizedClientCode} nhưng thông tin cá nhân khác nhau giữa các lần lấy mẫu ({detail}).";
+            foreach (var item in items)
+            {
+                item.Issues.Add(new ProcessedIssue(
+                    IssueType.DuplicateConflict,
+                    "client_demographics",
+                    detail,
                     message));
             }
         }
