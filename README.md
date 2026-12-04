@@ -1,6 +1,6 @@
 # CTMEDTECH — One-Page Preventive Health Report (50+)
 
-**Live Demo:** https://ctmedtech.kusl.io.vn/ *(uses fictional assessment data only)*
+**Live Demo:** https://ctmedtech.kusl.io.vn/
 
 A lightweight web application for preventive-health clinics serving clients aged 50+. It imports blood-test CSV batches, classifies each lab record (`Ready`, `MissingData`, `NeedsReview`), provides a doctor review and approval step, and generates printable **one-page A4** client reports.
 
