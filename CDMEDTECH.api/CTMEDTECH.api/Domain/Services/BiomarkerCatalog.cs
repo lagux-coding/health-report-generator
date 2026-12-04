@@ -36,7 +36,7 @@ public static class BiomarkerCatalog
             20,
             60,
             true,
-            "Phản ánh lượng đạm chính trong máu, liên quan đến dinh dưỡng và chức năng gan."),
+            "Đạm chính trong máu, phản ánh dinh dưỡng và chức năng gan."),
         new(
             Creatinine,
             "Creatinine",
@@ -44,7 +44,7 @@ public static class BiomarkerCatalog
             20,
             1000,
             true,
-            "Cho biết khả năng lọc chất thải của thận qua nước tiểu."),
+            "Đánh giá khả năng lọc chất thải của thận."),
         new(
             Glucose,
             "Đường huyết lúc đói",
@@ -52,7 +52,7 @@ public static class BiomarkerCatalog
             2,
             30,
             true,
-            "Đo lượng đường trong máu khi đói để theo dõi chuyển hóa đường."),
+            "Đo lượng đường trong máu tại thời điểm nhịn đói."),
         new(
             Crp,
             "CRP (chỉ số viêm)",
@@ -60,31 +60,31 @@ public static class BiomarkerCatalog
             0.1,
             300,
             true,
-            "Phản ánh mức độ phản ứng viêm trong cơ thể tại thời điểm xét nghiệm."),
+            "Phản ánh mức độ phản ứng viêm trong cơ thể."),
         new(
             LymphPct,
-            "Tỷ lệ bạch cầu lympho",
+            "Bạch cầu lympho",
             "%",
             1,
             80,
             false,
-            "Tỷ lệ tế bào miễn dịch giúp cơ thể bảo vệ trước tác nhân gây hại."),
+            "Tỷ lệ tế bào miễn dịch giúp bảo vệ cơ thể."),
         new(
             McvFl,
-            "Thể tích trung bình hồng cầu (MCV)",
+            "Thể tích hồng cầu (MCV)",
             "fL",
             50,
             130,
             false,
-            "Cho biết kích thước trung bình của các tế bào hồng cầu mang oxy."),
+            "Kích thước trung bình của tế bào hồng cầu mang oxy."),
         new(
             RdwPct,
-            "Độ phân bố kích thước hồng cầu (RDW)",
+            "Độ đồng đều hồng cầu (RDW)",
             "%",
             9,
             30,
             false,
-            "Đo mức độ đồng đều về kích thước giữa các tế bào hồng cầu."),
+            "Mức độ đồng đều về kích thước các hồng cầu."),
         new(
             AlpUL,
             "Phosphatase kiềm (ALP)",
@@ -92,7 +92,7 @@ public static class BiomarkerCatalog
             10,
             1000,
             false,
-            "Men liên quan đến hoạt động của gan, đường mật và chuyển hóa xương."),
+            "Men liên quan đến gan, đường mật và xương."),
         new(
             Wbc10e3Ul,
             "Số lượng bạch cầu",
@@ -100,7 +100,7 @@ public static class BiomarkerCatalog
             1,
             50,
             false,
-            "Tổng số tế bào bạch cầu tham gia bảo vệ miễn dịch của cơ thể.")
+            "Tổng số bạch cầu tham gia bảo vệ miễn dịch.")
     ];
 
     private static readonly IReadOnlyDictionary<string, BiomarkerDefinition> ByCode =
