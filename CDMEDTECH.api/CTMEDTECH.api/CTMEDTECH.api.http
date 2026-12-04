@@ -1,0 +1,6 @@
+@CTMEDTECH.api_HostAddress = http://localhost:5098
+
+GET {{CTMEDTECH.api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

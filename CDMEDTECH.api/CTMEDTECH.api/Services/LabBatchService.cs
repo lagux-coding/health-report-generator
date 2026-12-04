@@ -1,0 +1,279 @@
+using System.Globalization;
+using CTMEDTECH.api.Domain.Entities;
+using CTMEDTECH.api.Domain.Enums;
+using CTMEDTECH.api.Domain.Services;
+using CTMEDTECH.api.Repositories.Interfaces;
+using CTMEDTECH.api.Services.DTOs;
+using CTMEDTECH.api.Services.Interfaces;
+
+namespace CTMEDTECH.api.Services;
+
+/// <summary>
+/// Application service orchestrating CSV import, persistence via Unit of Work, client listing, and report generation.
+/// Never logs client full names or phone numbers (Section 4.6).
+/// </summary>
+public class LabBatchService(
+    IUnitOfWork unitOfWork,
+    ILogger<LabBatchService> logger) : ILabBatchService
+{
+    private const string ReportDisclaimer =
+        "Lưu ý: Báo cáo này chỉ mang tính thông tin tham khảo về tuổi sinh học ước tính từ xét nghiệm máu, không phải chẩn đoán y khoa và không thay thế tư vấn trực tiếp của bác sĩ.";
+
+    public async Task<ImportBatchResultDto> ImportCsvAsync(
+        string fileName,
+        Stream csvStream,
+        CancellationToken cancellationToken = default)
+    {
+        var parsedRows = CsvLabParser.Parse(csvStream);
+        var processedRecords = LabBatchProcessor.Process(parsedRows);
+
+        var batch = new ImportBatch
+        {
+            Id = Guid.NewGuid(),
+            FileName = Path.GetFileName(fileName),
+            ImportedAtUtc = DateTime.UtcNow,
+            TotalRows = processedRecords.Count
+        };
+
+        var distinctCodes = processedRecords
+            .Where(r => !string.IsNullOrWhiteSpace(r.NormalizedClientCode))
+            .Select(r => r.NormalizedClientCode!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        await unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var existingClients = await unitOfWork.Clients.GetByCodesAsync(distinctCodes, cancellationToken);
+            var clientLookup = new Dictionary<string, Client>(existingClients, StringComparer.OrdinalIgnoreCase);
+            var newClients = new List<Client>();
+
+            foreach (var code in distinctCodes)
+            {
+                if (!clientLookup.ContainsKey(code))
+                {
+                    var created = new Client
+                    {
+                        Id = Guid.NewGuid(),
+                        ClientCode = code
+                    };
+                    clientLookup[code] = created;
+                    newClients.Add(created);
+                }
+            }
+
+            if (newClients.Count > 0)
+            {
+                await unitOfWork.Clients.AddRangeAsync(newClients, cancellationToken);
+            }
+
+            foreach (var p in processedRecords)
+            {
+                Guid? clientId = p.NormalizedClientCode is not null && clientLookup.TryGetValue(p.NormalizedClientCode, out var c)
+                    ? c.Id
+                    : null;
+
+                var record = new LabRecord
+                {
+                    Id = Guid.NewGuid(),
+                    ImportBatchId = batch.Id,
+                    ClientId = clientId,
+                    RowNumber = p.RowNumber,
+                    ClientCodeRaw = p.ClientCodeRaw,
+                    FullName = p.FullName,
+                    Phone = p.Phone,
+                    SexRaw = p.SexRaw,
+                    DobRaw = p.DobRaw,
+                    Dob = p.Dob,
+                    SampleDateRaw = p.SampleDateRaw,
+                    SampleDate = p.SampleDate,
+                    Status = p.Status,
+                    ChronologicalAge = p.ChronologicalAge,
+                    BiologicalAge = p.BiologicalAge
+                };
+
+                foreach (var m in p.Measurements)
+                {
+                    record.Measurements.Add(new LabMeasurement
+                    {
+                        Id = Guid.NewGuid(),
+                        LabRecordId = record.Id,
+                        BiomarkerCode = m.BiomarkerCode,
+                        RawValue = m.RawValue,
+                        RawUnit = m.RawUnit,
+                        StandardValue = m.StandardValue
+                    });
+                }
+
+                foreach (var issue in p.Issues)
+                {
+                    record.Issues.Add(new LabRecordIssue
+                    {
+                        Id = Guid.NewGuid(),
+                        LabRecordId = record.Id,
+                        IssueType = issue.IssueType,
+                        FieldName = issue.FieldName,
+                        RawValue = issue.RawValue,
+                        Message = issue.Message
+                    });
+                }
+
+                batch.Records.Add(record);
+            }
+
+            await unitOfWork.Batches.AddAsync(batch, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+        var clients = BuildClientList(batch.Records);
+        logger.LogInformation(
+            "Imported lab batch {BatchId} with {TotalRows} rows (Ready={Ready}, MissingData={Missing}, NeedsReview={Review}).",
+            batch.Id,
+            batch.TotalRows,
+            clients.Count(c => c.Status == RecordStatus.Ready),
+            clients.Count(c => c.Status == RecordStatus.MissingData),
+            clients.Count(c => c.Status == RecordStatus.NeedsReview));
+
+        return new ImportBatchResultDto(
+            BatchId: batch.Id,
+            FileName: batch.FileName,
+            ImportedAtUtc: batch.ImportedAtUtc,
+            TotalRows: batch.TotalRows,
+            ReadyCount: clients.Count(c => c.Status == RecordStatus.Ready),
+            MissingDataCount: clients.Count(c => c.Status == RecordStatus.MissingData),
+            NeedsReviewCount: clients.Count(c => c.Status == RecordStatus.NeedsReview),
+            Clients: clients);
+    }
+
+    public async Task<IReadOnlyList<ClientListItemDto>> GetLatestClientsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var latestBatch = await unitOfWork.Batches.GetLatestBatchAsync(cancellationToken);
+        if (latestBatch is null)
+        {
+            return [];
+        }
+
+        return BuildClientList(latestBatch.Records);
+    }
+
+    public async Task<ClientReportDto?> GetClientReportAsync(
+        string clientCode,
+        DateOnly? sampleDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(clientCode))
+        {
+            return null;
+        }
+
+        var record = await unitOfWork.Batches.GetLatestRecordByClientCodeAsync(clientCode, sampleDate, cancellationToken);
+        if (record is null)
+        {
+            return null;
+        }
+
+        if (record.Status != RecordStatus.Ready ||
+            !record.ChronologicalAge.HasValue ||
+            !record.BiologicalAge.HasValue ||
+            !record.SampleDate.HasValue)
+        {
+            throw new InvalidOperationException(
+                $"Hồ sơ '{record.Client?.ClientCode ?? clientCode}' đang ở trạng thái '{ToStatusLabel(record.Status)}', không thể xuất báo cáo.");
+        }
+
+        var stdValues = record.Measurements.ToDictionary(
+            m => m.BiomarkerCode,
+            m => m.StandardValue ?? 0.0,
+            StringComparer.OrdinalIgnoreCase);
+
+        var flags = DoctorFlagEvaluator.Evaluate(
+            albuminGL: stdValues[BiomarkerCatalog.Albumin],
+            glucoseMmolL: stdValues[BiomarkerCatalog.Glucose],
+            crpMgL: stdValues[BiomarkerCatalog.Crp],
+            rdwPct: stdValues[BiomarkerCatalog.RdwPct]);
+
+        var flaggedCodes = flags.Select(f => f.MarkerCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var markers = BiomarkerCatalog.All
+            .Select(def => new BiomarkerReportItemDto(
+                Code: def.Code,
+                Name: def.DisplayName,
+                Value: Math.Round(stdValues[def.Code], 2, MidpointRounding.AwayFromZero),
+                Unit: def.StandardUnit,
+                Explanation: def.ClientExplanation,
+                IsFlagged: flaggedCodes.Contains(def.Code)))
+            .ToList();
+
+        var chronoAge = record.ChronologicalAge.Value;
+        var bioAge = record.BiologicalAge.Value;
+
+        return new ClientReportDto(
+            ClientCode: record.Client?.ClientCode ?? record.ClientCodeRaw ?? clientCode,
+            FullName: record.FullName ?? string.Empty,
+            SampleDate: record.SampleDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ChronologicalAge: PhenoAgeCalculator.RoundForDisplay(chronoAge, 2),
+            BiologicalAge: PhenoAgeCalculator.RoundForDisplay(bioAge, 1),
+            AgeDifference: PhenoAgeCalculator.RoundForDisplay(bioAge - chronoAge, 1),
+            Markers: markers,
+            DoctorFlags: flags.Select(f => new DoctorFlagDto(f.MarkerCode, f.Message)).ToList(),
+            Disclaimer: ReportDisclaimer);
+    }
+
+    private static IReadOnlyList<ClientListItemDto> BuildClientList(IEnumerable<LabRecord> records)
+    {
+        var grouped = records
+            .OrderBy(r => r.RowNumber)
+            .GroupBy(r =>
+            {
+                var code = r.Client?.ClientCode ?? r.ClientCodeRaw?.Trim();
+                if (string.IsNullOrWhiteSpace(code))
+                {
+                    return $"__ROW_{r.RowNumber}";
+                }
+
+                var dateKey = r.SampleDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                    ?? r.SampleDateRaw?.Trim()
+                    ?? string.Empty;
+                return $"{code.ToUpperInvariant()}::{dateKey}";
+            });
+
+        var list = new List<ClientListItemDto>();
+        foreach (var group in grouped)
+        {
+            var items = group.ToList();
+            var first = items[0];
+            var clientCode = first.Client?.ClientCode ?? first.ClientCodeRaw?.Trim() ?? $"(Dòng {first.RowNumber} thiếu mã)";
+            var sampleDate = first.SampleDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? first.SampleDateRaw;
+
+            var status = items.Any(r => r.Status == RecordStatus.NeedsReview)
+                ? RecordStatus.NeedsReview
+                : items.Any(r => r.Status == RecordStatus.MissingData)
+                    ? RecordStatus.MissingData
+                    : RecordStatus.Ready;
+
+            var reasons = items
+                .SelectMany(r => r.Issues)
+                .Select(i => i.Message)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+
+            list.Add(new ClientListItemDto(
+                ClientCode: clientCode,
+                SampleDate: sampleDate,
+                Status: status,
+                StatusLabel: ToStatusLabel(status),
+                Reasons: reasons,
+                RowNumbers: items.Select(r => r.RowNumber).ToList()));
+        }
+
+        return list;
+    }
+
+    private static string ToStatusLabel(RecordStatus status) => status switch
+    {
+        RecordStatus.Ready => "Sẵn sàng",
+        RecordStatus.MissingData => "Thiếu dữ liệu",
+        RecordStatus.NeedsReview => "Cần kiểm tra lại",
+        _ => "Không xác định"
+    };
+}

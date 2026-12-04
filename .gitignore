@@ -1,23 +1,10 @@
-# Environment variables & secrets (never commit real .env)
+# Root environment variables & secrets (never commit real .env)
 .env
 .env.*
 !.env.example
 
-# .NET build artifacts
-bin/
-obj/
-out/
-.vs/
-*.user
-
-# Node / React
-node_modules/
-client/dist/
-
-# Runtime data & logs
-*.db
-*.db-shm
-*.db-wal
-*.sqlite
-*.log
+# Generated runtime exports & logs
 exports/*.pdf
+*.log
+.DS_Store
+Thumbs.db

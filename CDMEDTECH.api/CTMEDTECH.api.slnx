@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CTMEDTECH.api/CTMEDTECH.api.csproj" />
+  <Project Path="CTMEDTECH.Tests/CTMEDTECH.Tests.csproj" />
+</Solution>
