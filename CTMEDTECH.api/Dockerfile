@@ -1,5 +1,5 @@
 # Build stage (.NET 10)
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
 WORKDIR /src
 
 # Copy csproj and restore dependencies
@@ -11,26 +11,20 @@ COPY CTMEDTECH.api/ CTMEDTECH.api/
 WORKDIR "/src/CTMEDTECH.api"
 RUN dotnet publish "CTMEDTECH.api.csproj" -c Release -o /app/publish --no-restore
 
-# Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# Runtime stage (lightweight Alpine)
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 WORKDIR /app
 
-# Install curl for healthcheck
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+# Install curl for healthcheck and icu-libs for globalization/PostgreSQL compatibility
+RUN apk add --no-cache curl icu-libs
 
-# Copy published app
-COPY --from=build /app/publish .
-
-# Set environment
+ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV ASPNETCORE_URLS=http://+:5224
 
-# Expose port
 EXPOSE 5224
 
-# Healthcheck
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
   CMD curl -fsS http://localhost:5224/api/health || exit 1
 
-# Run app
 ENTRYPOINT ["dotnet", "CTMEDTECH.api.dll"]
